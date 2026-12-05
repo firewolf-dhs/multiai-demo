@@ -1,0 +1,59 @@
+import { describe, expect, test } from 'vitest'
+import { run, USAGE } from '../../src/cli/index.js'
+import { createStore } from '../../src/core/store.js'
+
+function harness() {
+  const store = createStore()
+  const lines: string[] = []
+  const log = (line: string) => lines.push(line)
+  return { store, lines, log }
+}
+
+describe('T03 CLI', () => {
+  test('没有参数时打印用法并返回 2', () => {
+    const { store, lines, log } = harness()
+    expect(run([], store, log)).toBe(2)
+    expect(lines).toEqual([USAGE])
+  })
+
+  test('未知命令打印用法并返回 2', () => {
+    const { store, lines, log } = harness()
+    expect(run(['nope'], store, log)).toBe(2)
+    expect(lines).toEqual([USAGE])
+  })
+
+  test('add 添加待办并打印 id', () => {
+    const { store, lines, log } = harness()
+    expect(run(['add', '写', '周报'], store, log)).toBe(0)
+    expect(lines).toEqual(['added: t_1'])
+    expect(store.list()).toHaveLength(1)
+    expect(store.list()[0]?.title).toBe('写 周报')
+  })
+
+  test('add 空标题返回 1 并打印错误', () => {
+    const { store, lines, log } = harness()
+    expect(run(['add', '   '], store, log)).toBe(1)
+    expect(lines).toEqual(['error: EMPTY_TITLE'])
+    expect(store.list()).toHaveLength(0)
+  })
+
+  test('list 输出 renderList 的结果', () => {
+    const { store, lines, log } = harness()
+    run(['add', '写周报'], store, log)
+    run(['add', '修bug'], store, log)
+    lines.length = 0
+    expect(run(['list'], store, log)).toBe(0)
+    expect(lines).toEqual(['[ ] 1. 写周报\n[ ] 2. 修bug'])
+  })
+
+  test('done 与 rm 区分存在与不存在的 id', () => {
+    const { store, lines, log } = harness()
+    run(['add', '写周报'], store, log)
+    expect(run(['done', 't_1'], store, log)).toBe(0)
+    expect(run(['done', 't_404'], store, log)).toBe(0)
+    expect(run(['rm', 't_1'], store, log)).toBe(0)
+    expect(run(['rm', 't_404'], store, log)).toBe(0)
+    expect(lines.slice(-4)).toEqual(['done', 'not found', 'removed', 'not found'])
+    expect(store.list()).toHaveLength(0)
+  })
+})
