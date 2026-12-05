@@ -6,7 +6,7 @@ import { createStore } from '../core/store.js'
 import { renderList } from './format.js'
 import { parseCsv, toCsv } from './csv.js'
 import { mergeTodos, readTodos, writeTodos } from './storage.js'
-import type { TodoStore } from '../core/types.js'
+import type { Todo, TodoStore } from '../core/types.js'
 
 export const DEFAULT_FILE = '.todos.json'
 
@@ -15,7 +15,7 @@ export const USAGE = `用法：
   list [--json] [--filter done|todo] [--sort title]
   done <id>...     标记完成（可多个）
   rm <id>...       删除（可多个）
-  export <文件>    导出 CSV
+  export <文件>    导出 CSV（可加 --filter/--sort）
   import <文件>    从 CSV 导入（替换当前列表）
   import <文件> --append  追加到当前列表
   --file <路径>    指定存储文件（默认 ${DEFAULT_FILE}）
@@ -42,6 +42,41 @@ function hasOption(args: string[], name: string): boolean {
   return args.some((arg) => arg === name || arg.startsWith(`${name}=`))
 }
 
+/** 按 `--filter` / `--sort` 选出一批待办；参数非法时返回错误码。 */
+function selectTodos(
+  store: TodoStore,
+  args: string[],
+): { todos: Todo[] } | { error: 'INVALID_FILTER' | 'INVALID_SORT' } {
+  const filter = optionValue(args, '--filter')
+  if (hasOption(args, '--filter') && filter === undefined) {
+    return { error: 'INVALID_FILTER' }
+  }
+
+  let todos = store.list()
+
+  if (filter === 'done') {
+    todos = todos.filter((todo) => todo.done)
+  } else if (filter === 'todo') {
+    todos = todos.filter((todo) => !todo.done)
+  } else if (filter !== undefined) {
+    return { error: 'INVALID_FILTER' }
+  }
+
+  const rawSort = optionValue(args, '--sort')
+  if (hasOption(args, '--sort') && rawSort === undefined) {
+    return { error: 'INVALID_SORT' }
+  }
+
+  const sort = rawSort ?? 'created'
+  if (sort === 'title') {
+    todos = [...todos].sort((a, b) => a.title.localeCompare(b.title, 'zh'))
+  } else if (sort !== 'created') {
+    return { error: 'INVALID_SORT' }
+  }
+
+  return { todos }
+}
+
 /**
  * 执行一条命令。返回进程退出码：0 成功，1 业务错误，2 用法错误。
  * store 与 log 由调用方注入，便于测试。
@@ -62,38 +97,14 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
       }
     }
     case 'list': {
-      const filter = optionValue(rest, '--filter')
-      if (hasOption(rest, '--filter') && filter === undefined) {
-        log('error: INVALID_FILTER')
-        return 2
-      }
-
-      let todos = store.list()
-
-      if (filter === 'done') {
-        todos = todos.filter((todo) => todo.done)
-      } else if (filter === 'todo') {
-        todos = todos.filter((todo) => !todo.done)
-      } else if (filter !== undefined) {
-        log('error: INVALID_FILTER')
-        return 2
-      }
-
-      const rawSort = optionValue(rest, '--sort')
-      if (hasOption(rest, '--sort') && rawSort === undefined) {
-        log('error: INVALID_SORT')
-        return 2
-      }
-      const sort = rawSort ?? 'created'
-      if (sort === 'title') {
-        todos = [...todos].sort((a, b) => a.title.localeCompare(b.title, 'zh'))
-      } else if (sort !== 'created') {
-        log('error: INVALID_SORT')
+      const selected = selectTodos(store, rest)
+      if ('error' in selected) {
+        log(`error: ${selected.error}`)
         return 2
       }
 
       // --json 出现在任意位置都生效；不带 --json 时保持文本输出。
-      log(renderList(todos, rest.includes('--json') ? { json: true } : {}))
+      log(renderList(selected.todos, rest.includes('--json') ? { json: true } : {}))
       return 0
     }
     case 'done': {
@@ -122,10 +133,16 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
         log(USAGE)
         return 2
       }
+
+      const selected = selectTodos(store, rest)
+      if ('error' in selected) {
+        log(`error: ${selected.error}`)
+        return 2
+      }
+
       try {
-        const todos = store.list()
-        writeFileSync(target, toCsv(todos), 'utf8')
-        log(`exported: ${todos.length}`)
+        writeFileSync(target, toCsv(selected.todos), 'utf8')
+        log(`exported: ${selected.todos.length}`)
         return 0
       } catch (error) {
         log(`error: ${error instanceof Error ? error.message : String(error)}`)
