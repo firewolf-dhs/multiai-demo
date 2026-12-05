@@ -1,7 +1,9 @@
+import { readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { createStore } from '../core/store.js'
 import { renderList } from './format.js'
+import { parseCsv, toCsv } from './csv.js'
 import { readTodos, writeTodos } from './storage.js'
 import type { TodoStore } from '../core/types.js'
 
@@ -12,6 +14,8 @@ export const USAGE = `用法：
   list [--json] [--filter done|todo] [--sort title]
   done <id>...     标记完成（可多个）
   rm <id>...       删除（可多个）
+  export <文件>    导出 CSV
+  import <文件>    从 CSV 导入（替换当前列表）
   --file <路径>    指定存储文件（默认 ${DEFAULT_FILE}）
   exit             退出`
 
@@ -109,6 +113,22 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
       }
       return 0
     }
+    case 'export': {
+      const target = rest[0]
+      if (target === undefined) {
+        log(USAGE)
+        return 2
+      }
+      try {
+        const todos = store.list()
+        writeFileSync(target, toCsv(todos), 'utf8')
+        log(`exported: ${todos.length}`)
+        return 0
+      } catch (error) {
+        log(`error: ${error instanceof Error ? error.message : String(error)}`)
+        return 1
+      }
+    }
     default: {
       log(USAGE)
       return 2
@@ -163,6 +183,23 @@ export function execute(args: string[], log: (line: string) => void, defaultFile
   } catch (error) {
     log(`error: ${error instanceof Error ? error.message : String(error)}`)
     return 1
+  }
+
+  if (parsed.args[0] === 'import') {
+    const source = parsed.args[1]
+    if (source === undefined) {
+      log(USAGE)
+      return 2
+    }
+    try {
+      const todos = parseCsv(readFileSync(source, 'utf8'))
+      writeTodos(parsed.file, todos)
+      log(`imported: ${todos.length}`)
+      return 0
+    } catch (error) {
+      log(`error: ${error instanceof Error ? error.message : String(error)}`)
+      return 1
+    }
   }
 
   let store: TodoStore
