@@ -122,3 +122,58 @@ describe('T04 list --json', () => {
     expect(lines).toEqual(['(empty)'])
   })
 })
+
+describe('T07 list 过滤与排序', () => {
+  function seeded() {
+    const { store, lines, log } = harness()
+    run(['add', 'b 任务'], store, log)
+    run(['add', 'a 任务'], store, log)
+    run(['done', 't_1'], store, log)
+    lines.length = 0
+    return { store, lines, log }
+  }
+
+  test('--filter done 只显示已完成，序号从 1 开始', () => {
+    const { store, lines, log } = seeded()
+    expect(run(['list', '--filter', 'done'], store, log)).toBe(0)
+    expect(lines).toEqual(['[x] 1. b 任务'])
+  })
+
+  test('--filter todo 只显示未完成', () => {
+    const { store, lines, log } = seeded()
+    expect(run(['list', '--filter', 'todo'], store, log)).toBe(0)
+    expect(lines).toEqual(['[ ] 1. a 任务'])
+  })
+
+  test('--filter 值非法时报错并返回 2', () => {
+    const { store, lines, log } = seeded()
+    expect(run(['list', '--filter', 'all'], store, log)).toBe(2)
+    expect(lines).toEqual(['error: INVALID_FILTER'])
+  })
+
+  test('--sort title 按标题排序，默认仍是创建顺序', () => {
+    const { store, lines, log } = seeded()
+
+    expect(run(['list', '--sort', 'title'], store, log)).toBe(0)
+    expect(lines).toEqual(['[ ] 1. a 任务\n[x] 2. b 任务'])
+
+    lines.length = 0
+    expect(run(['list'], store, log)).toBe(0)
+    expect(lines).toEqual(['[x] 1. b 任务\n[ ] 2. a 任务'])
+  })
+
+  test('--sort 值非法时报错并返回 2', () => {
+    const { store, lines, log } = seeded()
+    expect(run(['list', '--sort', 'size'], store, log)).toBe(2)
+    expect(lines).toEqual(['error: INVALID_SORT'])
+  })
+
+  test('--filter 与 --json 组合，也支持 --filter=done 写法', () => {
+    const { store, lines, log } = seeded()
+
+    expect(run(['list', '--filter=done', '--json'], store, log)).toBe(0)
+    const parsed = JSON.parse(lines[0] ?? '') as { id: string }[]
+    expect(parsed).toHaveLength(1)
+    expect(parsed[0]?.id).toBe('t_1')
+  })
+})
