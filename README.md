@@ -3,6 +3,7 @@
 多 AI 协作开发的最小示范：冻结规格、写范围隔离、交叉审查、自动验收。
 
 - 接口契约：[docs/SPEC.md](docs/SPEC.md)
+- 提交流程（PR + CI 门禁）：[docs/PR流程.md](docs/PR流程.md)
 - 给所有 AI 的说明书：[AGENTS.md](AGENTS.md)
 - 这次协作的真实记录：[docs/协作记录.md](docs/协作记录.md)
 
