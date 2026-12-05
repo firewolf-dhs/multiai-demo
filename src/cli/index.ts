@@ -13,7 +13,7 @@ export const DEFAULT_FILE = '.todos.json'
 export const USAGE = `用法：
   add <标题>       添加待办
   list [--json] [--filter done|todo] [--sort title] [--limit <n>]
-  search <关键字>  按标题搜索（不区分大小写）
+  search <关键字>  按标题搜索（不区分大小写，可加 --filter done|todo、--json）
   done <id>...     标记完成（可多个）
   rm <id>...       删除（可多个）
   export <文件>    导出 CSV（可加 --filter/--sort）
@@ -142,17 +142,47 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
       return 0
     }
     case 'search': {
-      const keyword = rest
-        .filter((arg) => !arg.startsWith('--'))
-        .join(' ')
-        .trim()
+      const filter = optionValue(rest, '--filter')
+      if (hasOption(rest, '--filter') && filter === undefined) {
+        log('error: INVALID_FILTER')
+        return 2
+      }
+
+      // 关键字：跳过选项本身和 --filter 的值
+      const keywordParts: string[] = []
+      for (let index = 0; index < rest.length; index += 1) {
+        const arg = rest[index]
+        if (arg === undefined) {
+          continue
+        }
+        if (arg === '--filter') {
+          index += 1
+          continue
+        }
+        if (arg.startsWith('--')) {
+          continue
+        }
+        keywordParts.push(arg)
+      }
+
+      const keyword = keywordParts.join(' ').trim()
       if (keyword === '') {
         log(USAGE)
         return 2
       }
 
       const needle = keyword.toLowerCase()
-      const matched = store.list().filter((todo) => todo.title.toLowerCase().includes(needle))
+      let matched = store.list().filter((todo) => todo.title.toLowerCase().includes(needle))
+
+      if (filter === 'done') {
+        matched = matched.filter((todo) => todo.done)
+      } else if (filter === 'todo') {
+        matched = matched.filter((todo) => !todo.done)
+      } else if (filter !== undefined) {
+        log('error: INVALID_FILTER')
+        return 2
+      }
+
       log(renderList(matched, rest.includes('--json') ? { json: true } : {}))
       return 0
     }
