@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { run, USAGE } from '../../src/cli/index.js'
+import { renderList } from '../../src/cli/format.js'
 import { createStore } from '../../src/core/store.js'
 
 function harness() {
@@ -55,5 +56,58 @@ describe('T03 CLI', () => {
     expect(run(['rm', 't_404'], store, log)).toBe(0)
     expect(lines.slice(-4)).toEqual(['done', 'not found', 'removed', 'not found'])
     expect(store.list()).toHaveLength(0)
+  })
+})
+
+describe('T04 list --json', () => {
+  /** 两条待办（一条完成、一条未完成），并清掉前面 add/done 产生的输出。 */
+  function seeded() {
+    const { store, lines, log } = harness()
+    run(['add', '写周报'], store, log)
+    run(['add', '修bug'], store, log)
+    run(['done', 't_1'], store, log)
+    lines.length = 0
+    return { store, lines, log }
+  }
+
+  test('list --json 输出与 renderList(store.list(), { json: true }) 一致', () => {
+    const { store, lines, log } = seeded()
+    expect(run(['list', '--json'], store, log)).toBe(0)
+    expect(lines).toEqual([renderList(store.list(), { json: true })])
+
+    const parsed = JSON.parse(lines[0] ?? '') as unknown[]
+    expect(parsed).toHaveLength(2)
+    expect(parsed).toEqual(store.list())
+  })
+
+  test('list 不带 --json 时保持原有文本输出', () => {
+    const { store, lines, log } = seeded()
+    expect(run(['list'], store, log)).toBe(0)
+    expect(lines).toEqual(['[x] 1. 写周报\n[ ] 2. 修bug'])
+    expect(lines).toEqual([renderList(store.list())])
+  })
+
+  test('--json 出现在其它位置也生效，未知参数被忽略', () => {
+    const { store, lines, log } = seeded()
+
+    expect(run(['list', '--json', '--foo'], store, log)).toBe(0)
+    expect(lines).toEqual([renderList(store.list(), { json: true })])
+
+    lines.length = 0
+    expect(run(['list', '--foo', '--json'], store, log)).toBe(0)
+    expect(lines).toEqual([renderList(store.list(), { json: true })])
+
+    expect(lines).not.toEqual([renderList(store.list())])
+  })
+
+  test('空列表：--json 输出 []，文本输出 (empty)', () => {
+    const { store, lines, log } = harness()
+
+    expect(run(['list', '--json'], store, log)).toBe(0)
+    expect(lines).toEqual(['[]'])
+
+    lines.length = 0
+    expect(run(['list'], store, log)).toBe(0)
+    expect(lines).toEqual(['(empty)'])
   })
 })
