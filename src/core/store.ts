@@ -1,11 +1,16 @@
 import type { Todo, TodoStore } from './types.js'
 
 /**
- * 内存版待办存储。由 T01 实现。
+ * 内存版待办存储。`initial` 用于从文件恢复已有待办。
  */
-export function createStore(): TodoStore {
-  let nextId = 1
-  const todos: Todo[] = []
+export function createStore(initial: Todo[] = []): TodoStore {
+  const todos: Todo[] = initial.map((todo) => ({ ...todo }))
+  let nextId =
+    todos.reduce((max, todo) => {
+      const match = /^t_(\d+)$/.exec(todo.id)
+      const numeric = match?.[1]
+      return numeric === undefined ? max : Math.max(max, Number(numeric))
+    }, 0) + 1
 
   return {
     add(title: string): Todo {
