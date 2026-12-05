@@ -9,6 +9,30 @@
 - 单个测试目录：`npx vitest run tests/core`
 - 类型检查：`npm run typecheck`
 
+## CLI 命令
+
+交互模式：`npm run demo`；执行单条命令：`npm run demo -- <命令>`。
+
+| 命令 | 作用 |
+|---|---|
+| `add <标题>` | 添加待办 |
+| `list [--json] [--filter done\|todo] [--sort title] [--limit <n>]` | 列出待办 |
+| `search <关键字>` | 按标题搜索，不区分大小写，支持 `--json` |
+| `done <id>...` / `rm <id>...` | 批量标记完成 / 删除 |
+| `export <文件> [--filter ...] [--sort ...]` | 导出 CSV |
+| `import <文件> [--append]` | 从 CSV 导入（默认替换，`--append` 追加） |
+| `lists` | 列出命名列表 |
+| `rename-list <旧> <新>` | 重命名列表 |
+| `delete-list <名字>` | 删除列表 |
+| `--file <路径>` | 指定存储文件（默认 `.todos.json`） |
+| `--list <名字>` | 使用 `.todos/<名字>.json`（多列表） |
+
+约定：
+
+- `--list` 与 `--file` 互斥；列表名字只允许字母、数字、`_`、`-`，长度 1–32。
+- 变更类命令（`add`/`done`/`rm`/`import`）成功后会把结果写回存储文件；`list`/`search`/`export` 只读。
+- 错误输出形如 `error: <代码>`（如 `EMPTY_TITLE`、`INVALID_LIMIT`、`LIST_NOT_FOUND`），退出码：0 成功、1 业务错误、2 用法错误。
+
 ## 目录职责
 
 | 目录 | 职责 | 归属任务 |
