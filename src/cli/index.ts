@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { createStore } from '../core/store.js'
@@ -17,6 +18,7 @@ export const USAGE = `用法：
   export <文件>    导出 CSV
   import <文件>    从 CSV 导入（替换当前列表）
   --file <路径>    指定存储文件（默认 ${DEFAULT_FILE}）
+  --list <名字>    使用 .todos/<名字>.json（多列表）
   exit             退出`
 
 const MUTATING = new Set(['add', 'done', 'rm'])
@@ -136,10 +138,14 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
   }
 }
 
-/** 从参数里取出 `--file <路径>` / `--file=<路径>`，其余参数原样返回。 */
+const LIST_PATTERN = /^[A-Za-z0-9_-]{1,32}$/
+
+/** 从参数里取出 `--file <路径>` / `--list <名字>`，其余参数原样返回。 */
 export function splitFile(args: string[], fallback: string = DEFAULT_FILE): { args: string[]; file: string } {
   const rest: string[] = []
   let file = fallback
+  let explicitFile = false
+  let list: string | undefined
 
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index]
@@ -153,6 +159,7 @@ export function splitFile(args: string[], fallback: string = DEFAULT_FILE): { ar
         throw new Error('MISSING_FILE_ARG')
       }
       file = value
+      explicitFile = true
       index += 1
       continue
     }
@@ -163,10 +170,40 @@ export function splitFile(args: string[], fallback: string = DEFAULT_FILE): { ar
         throw new Error('MISSING_FILE_ARG')
       }
       file = value
+      explicitFile = true
+      continue
+    }
+
+    if (arg === '--list') {
+      const value = args[index + 1]
+      if (value === undefined || value === '') {
+        throw new Error('MISSING_LIST_ARG')
+      }
+      list = value
+      index += 1
+      continue
+    }
+
+    if (arg.startsWith('--list=')) {
+      const value = arg.slice('--list='.length)
+      if (value === '') {
+        throw new Error('MISSING_LIST_ARG')
+      }
+      list = value
       continue
     }
 
     rest.push(arg)
+  }
+
+  if (list !== undefined) {
+    if (explicitFile) {
+      throw new Error('LIST_AND_FILE_CONFLICT')
+    }
+    if (!LIST_PATTERN.test(list)) {
+      throw new Error('INVALID_LIST')
+    }
+    file = join(dirname(fallback), '.todos', `${list}.json`)
   }
 
   return { args: rest, file }
