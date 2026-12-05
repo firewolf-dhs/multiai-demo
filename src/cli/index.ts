@@ -13,6 +13,7 @@ export const DEFAULT_FILE = '.todos.json'
 export const USAGE = `用法：
   add <标题>       添加待办
   list [--json] [--filter done|todo] [--sort title]
+  search <关键字>  按标题搜索（不区分大小写）
   done <id>...     标记完成（可多个）
   rm <id>...       删除（可多个）
   export <文件>    导出 CSV（可加 --filter/--sort）
@@ -125,6 +126,21 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
       for (const id of rest) {
         log(store.remove(id) ? `removed: ${id}` : `not found: ${id}`)
       }
+      return 0
+    }
+    case 'search': {
+      const keyword = rest
+        .filter((arg) => !arg.startsWith('--'))
+        .join(' ')
+        .trim()
+      if (keyword === '') {
+        log(USAGE)
+        return 2
+      }
+
+      const needle = keyword.toLowerCase()
+      const matched = store.list().filter((todo) => todo.title.toLowerCase().includes(needle))
+      log(renderList(matched, rest.includes('--json') ? { json: true } : {}))
       return 0
     }
     case 'export': {
