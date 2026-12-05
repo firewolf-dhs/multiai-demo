@@ -9,13 +9,31 @@ export const DEFAULT_FILE = '.todos.json'
 
 export const USAGE = `用法：
   add <标题>       添加待办
-  list [--json]    列出待办
+  list [--json] [--filter done|todo] [--sort title]
   done <id>...     标记完成（可多个）
   rm <id>...       删除（可多个）
   --file <路径>    指定存储文件（默认 ${DEFAULT_FILE}）
   exit             退出`
 
 const MUTATING = new Set(['add', 'done', 'rm'])
+
+/** 读取 `--name value` 或 `--name=value` 的值。 */
+function optionValue(args: string[], name: string): string | undefined {
+  const equals = args.find((arg) => arg.startsWith(`${name}=`))
+  if (equals !== undefined) {
+    return equals.slice(name.length + 1)
+  }
+  const index = args.indexOf(name)
+  if (index === -1) {
+    return undefined
+  }
+  return args[index + 1]
+}
+
+/** 某个选项是否出现过（无论后面有没有值）。 */
+function hasOption(args: string[], name: string): boolean {
+  return args.some((arg) => arg === name || arg.startsWith(`${name}=`))
+}
 
 /**
  * 执行一条命令。返回进程退出码：0 成功，1 业务错误，2 用法错误。
@@ -37,8 +55,38 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
       }
     }
     case 'list': {
-      // --json 出现在任意位置都生效；其它未知参数忽略。不带 --json 时保持文本输出。
-      log(renderList(store.list(), rest.includes('--json') ? { json: true } : {}))
+      const filter = optionValue(rest, '--filter')
+      if (hasOption(rest, '--filter') && filter === undefined) {
+        log('error: INVALID_FILTER')
+        return 2
+      }
+
+      let todos = store.list()
+
+      if (filter === 'done') {
+        todos = todos.filter((todo) => todo.done)
+      } else if (filter === 'todo') {
+        todos = todos.filter((todo) => !todo.done)
+      } else if (filter !== undefined) {
+        log('error: INVALID_FILTER')
+        return 2
+      }
+
+      const rawSort = optionValue(rest, '--sort')
+      if (hasOption(rest, '--sort') && rawSort === undefined) {
+        log('error: INVALID_SORT')
+        return 2
+      }
+      const sort = rawSort ?? 'created'
+      if (sort === 'title') {
+        todos = [...todos].sort((a, b) => a.title.localeCompare(b.title, 'zh'))
+      } else if (sort !== 'created') {
+        log('error: INVALID_SORT')
+        return 2
+      }
+
+      // --json 出现在任意位置都生效；不带 --json 时保持文本输出。
+      log(renderList(todos, rest.includes('--json') ? { json: true } : {}))
       return 0
     }
     case 'done': {
