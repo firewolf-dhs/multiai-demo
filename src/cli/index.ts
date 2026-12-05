@@ -10,8 +10,8 @@ export const DEFAULT_FILE = '.todos.json'
 export const USAGE = `用法：
   add <标题>       添加待办
   list [--json]    列出待办
-  done <id>        标记完成
-  rm <id>          删除
+  done <id>...     标记完成（可多个）
+  rm <id>...       删除（可多个）
   --file <路径>    指定存储文件（默认 ${DEFAULT_FILE}）
   exit             退出`
 
@@ -42,11 +42,23 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
       return 0
     }
     case 'done': {
-      log(store.complete(rest[0] ?? '') ? 'done' : 'not found')
+      if (rest.length === 0) {
+        log(USAGE)
+        return 2
+      }
+      for (const id of rest) {
+        log(store.complete(id) ? `done: ${id}` : `not found: ${id}`)
+      }
       return 0
     }
     case 'rm': {
-      log(store.remove(rest[0] ?? '') ? 'removed' : 'not found')
+      if (rest.length === 0) {
+        log(USAGE)
+        return 2
+      }
+      for (const id of rest) {
+        log(store.remove(id) ? `removed: ${id}` : `not found: ${id}`)
+      }
       return 0
     }
     default: {

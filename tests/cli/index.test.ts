@@ -47,15 +47,26 @@ describe('T03 CLI', () => {
     expect(lines).toEqual(['[ ] 1. 写周报\n[ ] 2. 修bug'])
   })
 
-  test('done 与 rm 区分存在与不存在的 id', () => {
+  test('done 与 rm 支持批量 id，逐条输出结果', () => {
     const { store, lines, log } = harness()
     run(['add', '写周报'], store, log)
-    expect(run(['done', 't_1'], store, log)).toBe(0)
-    expect(run(['done', 't_404'], store, log)).toBe(0)
-    expect(run(['rm', 't_1'], store, log)).toBe(0)
-    expect(run(['rm', 't_404'], store, log)).toBe(0)
-    expect(lines.slice(-4)).toEqual(['done', 'not found', 'removed', 'not found'])
-    expect(store.list()).toHaveLength(0)
+    run(['add', '修bug'], store, log)
+    lines.length = 0
+
+    expect(run(['done', 't_1', 't_404', 't_2'], store, log)).toBe(0)
+    expect(lines).toEqual(['done: t_1', 'not found: t_404', 'done: t_2'])
+    expect(store.list().every((todo) => todo.done)).toBe(true)
+
+    lines.length = 0
+    expect(run(['rm', 't_1', 't_9'], store, log)).toBe(0)
+    expect(lines).toEqual(['removed: t_1', 'not found: t_9'])
+    expect(store.list()).toHaveLength(1)
+  })
+
+  test('done / rm 不带 id 时打印用法并返回 2', () => {
+    const { store, lines, log } = harness()
+    expect(run(['done'], store, log)).toBe(2)
+    expect(lines).toEqual([USAGE])
   })
 })
 

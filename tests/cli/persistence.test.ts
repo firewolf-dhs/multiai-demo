@@ -101,8 +101,21 @@ describe('T05 CLI 持久化', () => {
     expect(afterRemove.lines).toEqual(['(empty)'])
   })
 
-  test('list 不会创建文件', () => {
+  test('批量 done 一次写回，结果持久化', () => {
     const file = join(tempDir(), 'todos.json')
+    execute(['add', '第一条', '--file', file], () => {})
+    execute(['add', '第二条', '--file', file], () => {})
+
+    const lines: string[] = []
+    expect(execute(['done', 't_1', 't_2', '--file', file], (line) => lines.push(line))).toBe(0)
+    expect(lines).toEqual(['done: t_1', 'done: t_2'])
+
+    const listed: string[] = []
+    execute(['list', '--file', file], (line) => listed.push(line))
+    expect(listed).toEqual(['[x] 1. 第一条\n[x] 2. 第二条'])
+  })
+
+  test('list 不会创建文件', () => {    const file = join(tempDir(), 'todos.json')
     const lines = collect()
     expect(execute(['list', '--file', file], lines.log)).toBe(0)
     expect(lines.lines).toEqual(['(empty)'])
