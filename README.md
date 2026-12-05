@@ -1,5 +1,7 @@
 # multiai-demo
 
+[![ci](https://github.com/firewolf-dhs/multiai-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/firewolf-dhs/multiai-demo/actions/workflows/ci.yml)
+
 多 AI 协作开发的最小示范：冻结规格、写范围隔离、交叉审查、自动验收。
 
 - 接口契约：[docs/SPEC.md](docs/SPEC.md)
