@@ -32,7 +32,16 @@ export interface TodoStore {
 }
 
 export function createStore(): TodoStore
+export function createStore(initial: Todo[]): TodoStore
+```
 
+`createStore` 可选的 `initial` 为已存在的待办（用于从文件恢复）：
+
+- `list()` 初始返回这些待办（同样按 `createdAt` 升序）
+- 新增待办时 id 从初始数据里最大的 `t_<n>` 之后继续；没有初始数据时从 `t_1` 开始
+- 传入的数组和对象不会被 store 持有引用（store 内部复制）
+
+```ts
 export function renderList(todos: Todo[], options?: { json?: boolean }): string
 ```
 
