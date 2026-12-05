@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { createStore } from '../core/store.js'
 import { renderList } from './format.js'
 import { parseCsv, toCsv } from './csv.js'
-import { readTodos, writeTodos } from './storage.js'
+import { mergeTodos, readTodos, writeTodos } from './storage.js'
 import type { TodoStore } from '../core/types.js'
 
 export const DEFAULT_FILE = '.todos.json'
@@ -17,6 +17,7 @@ export const USAGE = `用法：
   rm <id>...       删除（可多个）
   export <文件>    导出 CSV
   import <文件>    从 CSV 导入（替换当前列表）
+  import <文件> --append  追加到当前列表
   --file <路径>    指定存储文件（默认 ${DEFAULT_FILE}）
   --list <名字>    使用 .todos/<名字>.json（多列表）
   exit             退出`
@@ -228,10 +229,12 @@ export function execute(args: string[], log: (line: string) => void, defaultFile
       log(USAGE)
       return 2
     }
+    const append = parsed.args.includes('--append')
     try {
-      const todos = parseCsv(readFileSync(source, 'utf8'))
+      const incoming = parseCsv(readFileSync(source, 'utf8'))
+      const todos = append ? mergeTodos(readTodos(parsed.file), incoming) : incoming
       writeTodos(parsed.file, todos)
-      log(`imported: ${todos.length}`)
+      log(append ? `imported: ${incoming.length} (total: ${todos.length})` : `imported: ${incoming.length}`)
       return 0
     } catch (error) {
       log(`error: ${error instanceof Error ? error.message : String(error)}`)

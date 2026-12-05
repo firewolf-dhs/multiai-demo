@@ -43,3 +43,36 @@ export function writeTodos(file: string, todos: Todo[]): void {
   writeFileSync(temporary, `${JSON.stringify(todos, null, 2)}\n`, 'utf8')
   renameSync(temporary, file)
 }
+
+function numericId(id: string): number | undefined {
+  const match = /^t_(\d+)$/.exec(id)
+  if (match === null) {
+    return undefined
+  }
+  return Number(match[1])
+}
+
+/**
+ * 合并两份待办：保留已有数据，导入项 id 冲突时改号（t_<下一个可用编号>）。
+ * 返回新数组，不修改入参。
+ */
+export function mergeTodos(existing: Todo[], incoming: Todo[]): Todo[] {
+  const merged = existing.map((todo) => ({ ...todo }))
+  const used = new Set(merged.map((todo) => todo.id))
+  let next = merged.reduce((max, todo) => Math.max(max, numericId(todo.id) ?? max), 0) + 1
+
+  for (const todo of incoming) {
+    let id = todo.id
+    if (used.has(id)) {
+      while (used.has(`t_${next}`)) {
+        next += 1
+      }
+      id = `t_${next}`
+      next += 1
+    }
+    used.add(id)
+    merged.push({ ...todo, id })
+  }
+
+  return merged
+}
