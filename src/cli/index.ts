@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
@@ -21,6 +21,9 @@ export const USAGE = `用法：
   import <文件> --append  追加到当前列表
   --file <路径>    指定存储文件（默认 ${DEFAULT_FILE}）
   --list <名字>    使用 .todos/<名字>.json（多列表）
+  lists            列出所有命名列表
+  rename-list <旧> <新>  重命名列表
+  delete-list <名字>     删除列表
   exit             退出`
 
 const MUTATING = new Set(['add', 'done', 'rm'])
@@ -270,6 +273,85 @@ export function execute(args: string[], log: (line: string) => void, defaultFile
       log(append ? `imported: ${incoming.length} (total: ${todos.length})` : `imported: ${incoming.length}`)
       return 0
     } catch (error) {
+      log(`error: ${error instanceof Error ? error.message : String(error)}`)
+      return 1
+    }
+  }
+
+  const listsDirectory = join(dirname(parsed.file), '.todos')
+  const requested = parsed.args[0]
+
+  if (requested === 'lists') {
+    try {
+      const names = readdirSync(listsDirectory, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+        .map((entry) => entry.name.slice(0, -'.json'.length))
+        .sort()
+      log(names.length === 0 ? '(none)' : names.join('\n'))
+      return 0
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        log('(none)')
+        return 0
+      }
+      log(`error: ${error instanceof Error ? error.message : String(error)}`)
+      return 1
+    }
+  }
+
+  if (requested === 'rename-list') {
+    const from = parsed.args[1]
+    const to = parsed.args[2]
+    if (from === undefined || to === undefined) {
+      log(USAGE)
+      return 2
+    }
+    if (!LIST_PATTERN.test(from) || !LIST_PATTERN.test(to)) {
+      log('error: INVALID_LIST')
+      return 1
+    }
+
+    const fromFile = join(listsDirectory, `${from}.json`)
+    const toFile = join(listsDirectory, `${to}.json`)
+    if (!existsSync(fromFile)) {
+      log('error: LIST_NOT_FOUND')
+      return 1
+    }
+    if (existsSync(toFile)) {
+      log('error: LIST_EXISTS')
+      return 1
+    }
+
+    try {
+      renameSync(fromFile, toFile)
+      log(`renamed: ${from} -> ${to}`)
+      return 0
+    } catch (error) {
+      log(`error: ${error instanceof Error ? error.message : String(error)}`)
+      return 1
+    }
+  }
+
+  if (requested === 'delete-list') {
+    const name = parsed.args[1]
+    if (name === undefined) {
+      log(USAGE)
+      return 2
+    }
+    if (!LIST_PATTERN.test(name)) {
+      log('error: INVALID_LIST')
+      return 1
+    }
+
+    try {
+      unlinkSync(join(listsDirectory, `${name}.json`))
+      log(`deleted: ${name}`)
+      return 0
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        log('error: LIST_NOT_FOUND')
+        return 1
+      }
       log(`error: ${error instanceof Error ? error.message : String(error)}`)
       return 1
     }
