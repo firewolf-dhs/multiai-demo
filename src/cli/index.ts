@@ -12,7 +12,7 @@ export const DEFAULT_FILE = '.todos.json'
 
 export const USAGE = `用法：
   add <标题>       添加待办
-  list [--json] [--filter done|todo] [--sort title]
+  list [--json] [--filter done|todo] [--sort title] [--limit <n>]
   search <关键字>  按标题搜索（不区分大小写）
   done <id>...     标记完成（可多个）
   rm <id>...       删除（可多个）
@@ -107,8 +107,18 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
         return 2
       }
 
+      let todos = selected.todos
+      const rawLimit = optionValue(rest, '--limit')
+      if (hasOption(rest, '--limit')) {
+        if (rawLimit === undefined || !/^\d+$/.test(rawLimit) || Number(rawLimit) <= 0) {
+          log('error: INVALID_LIMIT')
+          return 2
+        }
+        todos = todos.slice(0, Number(rawLimit))
+      }
+
       // --json 出现在任意位置都生效；不带 --json 时保持文本输出。
-      log(renderList(selected.todos, rest.includes('--json') ? { json: true } : {}))
+      log(renderList(todos, rest.includes('--json') ? { json: true } : {}))
       return 0
     }
     case 'done': {
