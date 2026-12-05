@@ -33,6 +33,23 @@
 - 变更类命令（`add`/`done`/`rm`/`import`）成功后会把结果写回存储文件；`list`/`search`/`export` 只读。
 - 错误输出形如 `error: <代码>`（如 `EMPTY_TITLE`、`INVALID_LIMIT`、`LIST_NOT_FOUND`），退出码：0 成功、1 业务错误、2 用法错误。
 
+## 用 Codex 当第二实现者
+
+Windows 上 Codex 的沙箱只能读（`-s workspace-write` 会被降级成 read-only），直接调用时模型只能出方案、写不了文件。用仓库里的脚本绕过：
+
+```powershell
+.\scripts\run-codex.ps1 -Task T16 -DryRun   # 只打印将要执行的命令
+.\scripts\run-codex.ps1 -Task T16           # 真正执行
+```
+
+脚本会读取 `tasks/<Task>.md` 组装提示词，用 `--dangerously-bypass-approvals-and-sandbox` 让 Codex 能写文件，结束后打印 `git status`。
+
+注意：
+
+- 模型用 `deepseek-ai/DeepSeek-V4-Pro`；Seed-OSS 和 Kimi-K2.7 与 Codex 的工具协议不兼容（一个输出自家 XML 调用、一个拒绝 `developer` 角色）。
+- Codex 产出的代码**必须**人工审 diff、跑 `npm test` 和 `npm run typecheck` 后再提 PR——它可能写出编译不过的代码。
+- 无沙箱执行等于信任模型，只在受控仓库里用。
+
 ## 目录职责
 
 | 目录 | 职责 | 归属任务 |
