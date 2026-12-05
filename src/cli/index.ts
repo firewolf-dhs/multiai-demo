@@ -31,7 +31,8 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
       }
     }
     case 'list': {
-      log(renderList(store.list()))
+      // --json 出现在任意位置都生效；其它未知参数忽略。不带 --json 时保持文本输出。
+      log(renderList(store.list(), rest.includes('--json') ? { json: true } : {}))
       return 0
     }
     case 'done': {
