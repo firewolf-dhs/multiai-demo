@@ -13,7 +13,7 @@ export const DEFAULT_FILE = '.todos.json'
 export const USAGE = `用法：
   add <标题>       添加待办
   list [--json] [--filter done|todo] [--sort title] [--limit <n>]
-  search <关键字>  按标题搜索（不区分大小写，可加 --filter done|todo、--json）
+  search <关键字>  按标题搜索（不区分大小写，可加 --filter done|todo、--json、--limit <n>）
   done <id>...     标记完成（可多个）
   rm <id>...       删除（可多个）
   export <文件>    导出 CSV（可加 --filter/--sort）
@@ -155,7 +155,7 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
         if (arg === undefined) {
           continue
         }
-        if (arg === '--filter') {
+        if (arg === '--filter' || arg === '--limit') {
           index += 1
           continue
         }
@@ -181,6 +181,15 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
       } else if (filter !== undefined) {
         log('error: INVALID_FILTER')
         return 2
+      }
+
+      const rawLimit = optionValue(rest, '--limit')
+      if (hasOption(rest, '--limit')) {
+        if (rawLimit === undefined || !/^\d+$/.test(rawLimit) || Number(rawLimit) <= 0) {
+          log('error: INVALID_LIMIT')
+          return 2
+        }
+        matched = matched.slice(0, Number(rawLimit))
       }
 
       log(renderList(matched, rest.includes('--json') ? { json: true } : {}))
