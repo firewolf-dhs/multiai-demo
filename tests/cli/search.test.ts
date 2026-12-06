@@ -132,3 +132,48 @@ describe('T15 search --filter', () => {
     expect(parsed.map((t) => t.title)).toEqual(['写周报', '写文档'])
   })
 })
+
+describe('T16 search --limit', () => {
+  test('只输出搜索结果的前 n 条', () => {
+    const { store, lines, log } = seeded()
+    lines.length = 0
+    expect(run(['search', '写', '--limit', '1'], store, log)).toBe(0)
+    expect(lines).toEqual(['[ ] 1. 写周报'])
+  })
+
+  test('先过滤再截断', () => {
+    const { store, lines, log } = seededMixed()
+    lines.length = 0
+    expect(run(['search', '写', '--filter', 'todo', '--limit', '1'], store, log)).toBe(0)
+    expect(lines).toEqual(['[ ] 1. 写周报'])
+  })
+
+  test('与 --json 组合', () => {
+    const { store, lines, log } = seeded()
+    lines.length = 0
+    expect(run(['search', '写', '--json', '--limit', '2'], store, log)).toBe(0)
+    const parsed = JSON.parse(lines[0] ?? '') as { title: string }[]
+    expect(parsed.map((t) => t.title)).toEqual(['写周报', '写文档'])
+  })
+
+  test('非法值与缺值都报 INVALID_LIMIT', () => {
+    const { store, lines, log } = seeded()
+
+    for (const value of ['0', '-1', 'abc']) {
+      lines.length = 0
+      expect(run(['search', '写', '--limit', value], store, log)).toBe(2)
+      expect(lines).toEqual(['error: INVALID_LIMIT'])
+    }
+
+    lines.length = 0
+    expect(run(['search', '写', '--limit'], store, log)).toBe(2)
+    expect(lines).toEqual(['error: INVALID_LIMIT'])
+  })
+
+  test('不传 --limit 时行为不变', () => {
+    const { store, lines, log } = seeded()
+    lines.length = 0
+    expect(run(['search', '写'], store, log)).toBe(0)
+    expect(lines).toEqual(['[ ] 1. 写周报\n[ ] 2. 写文档'])
+  })
+})
