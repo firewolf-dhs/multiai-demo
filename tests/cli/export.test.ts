@@ -74,3 +74,89 @@ describe('T11 导出过滤与排序', () => {
     expect(existsSync(csvFile)).toBe(false)
   })
 })
+
+
+describe('T17 export --limit', () => {
+  test('--limit 2 only exports first 2 items', () => {
+    const { storeFile, csvFile } = seeded()
+
+    const lines = collect()
+    expect(execute(['export', csvFile, '--limit', '2', '--file', storeFile], lines.log)).toBe(0)
+    expect(lines.lines).toEqual(['exported: 2'])
+
+    const csv = readFileSync(csvFile, 'utf8').trimEnd().split('\n')
+    expect(csv).toHaveLength(3) // header + 2 rows
+    expect(csv[0]).toBe('id,title,done,createdAt')
+  })
+
+  test('--limit 0 reports INVALID_LIMIT and does not create file', () => {
+    const { storeFile, csvFile } = seeded()
+
+    const lines = collect()
+    expect(execute(['export', csvFile, '--limit', '0', '--file', storeFile], lines.log)).toBe(2)
+    expect(lines.lines).toEqual(['error: INVALID_LIMIT'])
+    expect(existsSync(csvFile)).toBe(false)
+  })
+
+  test('--limit negative reports INVALID_LIMIT and does not create file', () => {
+    const { storeFile, csvFile } = seeded()
+
+    const lines = collect()
+    expect(execute(['export', csvFile, '--limit', '-1', '--file', storeFile], lines.log)).toBe(2)
+    expect(lines.lines).toEqual(['error: INVALID_LIMIT'])
+    expect(existsSync(csvFile)).toBe(false)
+  })
+
+  test('--limit abc reports INVALID_LIMIT and does not create file', () => {
+    const { storeFile, csvFile } = seeded()
+
+    const lines = collect()
+    expect(execute(['export', csvFile, '--limit', 'abc', '--file', storeFile], lines.log)).toBe(2)
+    expect(lines.lines).toEqual(['error: INVALID_LIMIT'])
+    expect(existsSync(csvFile)).toBe(false)
+  })
+
+  test('--limit missing value reports INVALID_LIMIT and does not create file', () => {
+    const { storeFile, csvFile } = seeded()
+
+    const lines = collect()
+    expect(execute(['export', csvFile, '--filter', 'done', '--limit', '--file', storeFile], lines.log)).toBe(2)
+    expect(lines.lines).toEqual(['error: INVALID_LIMIT'])
+    expect(existsSync(csvFile)).toBe(false)
+  })
+
+  test('--limit combined with --filter', () => {
+    const { storeFile, csvFile } = seeded()
+
+    const lines = collect()
+    expect(execute(['export', csvFile, '--filter', 'done', '--limit', '1', '--file', storeFile], lines.log)).toBe(0)
+    expect(lines.lines).toEqual(['exported: 1'])
+
+    const csv = readFileSync(csvFile, 'utf8').trimEnd().split('\n')
+    expect(csv).toHaveLength(2) // header + 1 row
+    expect(csv[1]).toContain('b 任务')
+  })
+
+  test('--limit combined with --sort', () => {
+    const { storeFile, csvFile } = seeded()
+
+    const lines = collect()
+    expect(execute(['export', csvFile, '--sort', 'title', '--limit', '1', '--file', storeFile], lines.log)).toBe(0)
+    expect(lines.lines).toEqual(['exported: 1'])
+
+    const csv = readFileSync(csvFile, 'utf8').trimEnd().split('\n')
+    expect(csv).toHaveLength(2)
+    expect(csv[1]).toContain('a 任务')
+  })
+
+  test('without --limit behavior unchanged', () => {
+    const { storeFile, csvFile } = seeded()
+
+    const lines = collect()
+    expect(execute(['export', csvFile, '--file', storeFile], lines.log)).toBe(0)
+    expect(lines.lines).toEqual(['exported: 2'])
+
+    const csv = readFileSync(csvFile, 'utf8').trimEnd().split('\n')
+    expect(csv).toHaveLength(3) // header + 2 rows
+  })
+})

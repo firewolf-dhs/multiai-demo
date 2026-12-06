@@ -16,7 +16,7 @@ export const USAGE = `用法：
   search <关键字>  按标题搜索（不区分大小写，可加 --filter done|todo、--json、--limit <n>）
   done <id>...     标记完成（可多个）
   rm <id>...       删除（可多个）
-  export <文件>    导出 CSV（可加 --filter/--sort）
+  export <文件>    导出 CSV（可加 --filter/--sort/--limit）
   import <文件>    从 CSV 导入（替换当前列表）
   import <文件> --append  追加到当前列表
   --file <路径>    指定存储文件（默认 ${DEFAULT_FILE}）
@@ -206,6 +206,15 @@ export function run(args: string[], store: TodoStore, log: (line: string) => voi
       if ('error' in selected) {
         log(`error: ${selected.error}`)
         return 2
+      }
+
+      const rawLimit = optionValue(rest, '--limit')
+      if (hasOption(rest, '--limit')) {
+        if (rawLimit === undefined || !/^\d+$/.test(rawLimit) || Number(rawLimit) <= 0) {
+          log('error: INVALID_LIMIT')
+          return 2
+        }
+        selected.todos = selected.todos.slice(0, Number(rawLimit))
       }
 
       try {
