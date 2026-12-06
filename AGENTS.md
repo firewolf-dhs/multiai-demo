@@ -42,6 +42,8 @@ Windows 上 Codex 的沙箱只能读（`-s workspace-write` 会被降级成 read
 .\scripts\run-codex.ps1 -Task T16           # 真正执行
 ```
 
+默认 20 分钟超时；超时会终止 Codex、返回退出码 124，已写入的改动保留在仓库里，需要人工接管。用 `-TimeoutMinutes 15` 调整。
+
 脚本会读取 `tasks/<Task>.md` 组装提示词，用 `--dangerously-bypass-approvals-and-sandbox` 让 Codex 能写文件，结束后打印 `git status`。
 
 注意：
